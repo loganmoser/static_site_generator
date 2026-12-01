@@ -1,10 +1,10 @@
 import re
 from textnode import TextNode, TextType
 
-def extract_markdown_images(text: str) -> List[tuple(str,str)]:
+def extract_markdown_images(text: str) -> List[tuple[str,str]]:
    return re.findall(r"!\[([^\[\]]*)\]\(([^\(\)]*)\)", text)
 
-def extract_markdown_links(text:str) -> List[tuple(str,str)]:
+def extract_markdown_links(text:str) -> List[tuple[str,str]]:
     matches = re.findall(r"(?<!!)\[([^\[\]]*)\]\(([^\(\)]*)\)", text)
     return matches
    
@@ -16,32 +16,25 @@ def split_nodes_image(old_nodes: list[TextNode]) -> list[TextNode]:
             new_nodes.append(node)
             continue
 
-        original_text = node.text
-        images = extract_markdown_images(original_text)
-        if len(images) == 0:
-            new_nodes.append(node)
-            continue
+        text = node.text
+        end = 0
 
-        for image in images:
-            sections = original_text.split(f"![{image[0]}]({image[1]})", 1)
-            if len(sections) != 2:
-                raise ValueError("invalid mardown, image section not closed")
-            if sections[0] != "":
-                new_nodes.append(TextNode(sections[0], TextType.TEXT))
-            new_nodes.append(
-                TextNode(
-                    image[0],
-                    TextType.IMAGE,
-                    image[1],
-                )
-            )
-            original_text = sections[1]
-        if original_text != "":
-            new_nodes.append(TextNode(original_text, TextType.TEXT))
+        for match in re.finditer(r"!\[([^\[\]]*)\]\(([^()]*)\)", text):
+            start, match_end = match.span()
+            if start > end:
+                new_nodes.append(TextNode(text[end:start], TextType.TEXT))
+
+            alt, url = match.groups()
+            new_nodes.append(TextNode(alt, TextType.IMAGE, url))
+            end = match_end
+
+        if end == 0:
+            new_nodes.append(node)
+        elif end < len(text):
+            new_nodes.append(TextNode(text[end:], TextType.TEXT))
     return new_nodes
 
 def split_nodes_link(old_nodes: list[TextNode]) -> list[TextNode]:
-   
     new_nodes: list[TextNode] = []
     for node in old_nodes:
         # If the node is not a text type we don't need to split it by the delimiter
@@ -49,27 +42,20 @@ def split_nodes_link(old_nodes: list[TextNode]) -> list[TextNode]:
             new_nodes.append(node)
             continue
 
-        original_text = node.text
-        links = extract_markdown_links(original_text)
-        if len(links) == 0:
+        text = node.text
+        end = 0
+
+        for match in re.finditer(r"(?<!!)\[([^\[\]]*)\]\(([^\(\)]*)\)", text):
+            start, match_end = match.span()
+            if start > end:
+                new_nodes.append(TextNode(text[end:start], TextType.TEXT))
+
+            label, url = match.groups()
+            new_nodes.append(TextNode(label, TextType.LINK, url))
+            end = match_end
+
+        if end == 0:
             new_nodes.append(node)
-            continue
-
-        for link in links:
-            sections = original_text.split(f"[{link[0]}]({link[1]})", 1)
-            if len(sections) != 2:
-                raise ValueError("invalid mardown, link section not closed")
-            if sections[0] != "":
-                new_nodes.append(TextNode(sections[0], TextType.TEXT))
-            new_nodes.append(
-                TextNode(
-                    link[0],
-                    TextType.LINK,
-                    link[1],
-                )
-            )
-            original_text = sections[1]
-        if original_text != "":
-            new_nodes.append(TextNode(original_text, TextType.TEXT))
+        elif end < len(text):
+            new_nodes.append(TextNode(text[end:], TextType.TEXT))
     return new_nodes
-
