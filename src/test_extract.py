@@ -1,4 +1,4 @@
-from extract_links import extract_markdown_images, extract_markdown_links
+from extract_links_images import extract_markdown_images, extract_markdown_links
 import unittest
 
 class TestExtract(unittest.TestCase):
